@@ -1,28 +1,33 @@
 spring:
   application:
     name: OpenSourceRadarAI
-
-  datasource:
-    url: jdbc:postgresql://localhost:5432/opensource_radar_ai
-    username: postgres
-    password: postgres
-    driver-class-name: org.postgresql.Driver
-
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
   jpa:
-    hibernate:
-      ddl-auto: validate
     open-in-view: false
-
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
   flyway:
     enabled: true
     locations: classpath:db/migration
-    baseline-on-migrate: true
 
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+    allowed-headers: "*"
+    allow-credentials: true
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
