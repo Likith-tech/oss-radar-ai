@@ -1,4 +1,2 @@
-/**
- * Spring Data JPA repositories for persistence.
- */
+/** Spring Data JPA repositories for persistence. */
 package com.opensourceradar.backend.repository;
