@@ -6,8 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class OpenSourceRadarAiApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(OpenSourceRadarAiApplication.class, args);
-	}
-
+  public static void main(String[] args) {
+    SpringApplication.run(OpenSourceRadarAiApplication.class, args);
+  }
 }

@@ -1,4 +1,2 @@
-/**
- * GitHub API integration for opportunity ingestion.
- */
+/** GitHub API integration for opportunity ingestion. */
 package com.opensourceradar.backend.github;
