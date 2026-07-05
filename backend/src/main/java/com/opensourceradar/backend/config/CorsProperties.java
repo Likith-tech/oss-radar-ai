@@ -13,14 +13,11 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "app.cors")
 public class CorsProperties {
 
-    @NotEmpty
-    private List<String> allowedOrigins;
+  @NotEmpty private List<String> allowedOrigins;
 
-    @NotEmpty
-    private List<String> allowedMethods;
+  @NotEmpty private List<String> allowedMethods;
 
-    @NotEmpty
-    private List<String> allowedHeaders;
+  @NotEmpty private List<String> allowedHeaders;
 
-    private boolean allowCredentials;
+  private boolean allowCredentials;
 }

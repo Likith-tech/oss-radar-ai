@@ -11,14 +11,15 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
 
-    private final CorsProperties corsProperties;
+  private final CorsProperties corsProperties;
 
-    @Override
-    public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/api/**")
-                .allowedOrigins(corsProperties.getAllowedOrigins().toArray(String[]::new))
-                .allowedMethods(corsProperties.getAllowedMethods().toArray(String[]::new))
-                .allowedHeaders(corsProperties.getAllowedHeaders().toArray(String[]::new))
-                .allowCredentials(corsProperties.isAllowCredentials());
-    }
+  @Override
+  public void addCorsMappings(CorsRegistry registry) {
+    registry
+        .addMapping("/api/**")
+        .allowedOrigins(corsProperties.getAllowedOrigins().toArray(String[]::new))
+        .allowedMethods(corsProperties.getAllowedMethods().toArray(String[]::new))
+        .allowedHeaders(corsProperties.getAllowedHeaders().toArray(String[]::new))
+        .allowCredentials(corsProperties.isAllowCredentials());
+  }
 }
