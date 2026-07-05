@@ -1,4 +1,2 @@
-/**
- * Mappers translating between entities and DTOs.
- */
+/** Mappers translating between entities and DTOs. */
 package com.opensourceradar.backend.mapper;
