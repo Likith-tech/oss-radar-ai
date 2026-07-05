@@ -1,0 +1,22 @@
+{
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-21",
+      "path": "C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.11.10-hotspot",
+      "default": true
+    }
+  ],
+  "java.compile.nullAnalysis.mode": "automatic",
+  "maven.terminal.customEnv": [
+    {
+      "environmentVariable": "JAVA_HOME",
+      "value": "C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.11.10-hotspot"
+    }
+  ],
+  "editor.formatOnSave": true,
+  "files.exclude": {
+    "**/target": true,
+    "**/.next": true,
+    "**/node_modules": true
+  }
+}

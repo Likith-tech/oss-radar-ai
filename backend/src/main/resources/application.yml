@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: OpenSourceRadarAI
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/opensource_radar_ai
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
