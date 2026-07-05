@@ -86,7 +86,101 @@ user interaction — no business logic lives in the frontend.
 | Migrations       | Flyway (versioned SQL migrations, no `ddl-auto: update`)          |
 | Local infra      | Docker Compose (PostgreSQL; more services added as needed)        |
 
-## 5. Related Documents
+## 5. Data Flow
+
+End-to-end path from an external platform to a recommendation the user sees, spanning the
+`crawler`/`github` (ingestion), `entity`/`repository` (persistence), and the AI recommendation
+engine boundaries introduced in `architecture/ARCHITECTURE.md` §2.
+
+```mermaid
+flowchart LR
+    SCHED[Scheduler]
+    CRAWL[CrawlerService]
+    GH[GitHub API]
+    ALG[Algora / Polar.sh / IssueHunt]
+    NORM[Normalize into Issue / Bounty / JobOpportunity]
+    OPP[(Opportunity)]
+    AI[AI Recommendation Engine]
+    SCORE[(OpportunityScore)]
+    API[REST API]
+    NOTIF[NotificationService]
+    USER[User]
+
+    SCHED --> CRAWL
+    CRAWL --> GH
+    CRAWL --> ALG
+    GH --> NORM
+    ALG --> NORM
+    NORM --> OPP
+    OPP --> AI
+    AI --> SCORE
+    SCORE --> OPP
+    OPP --> API
+    API --> USER
+    OPP --> NOTIF
+    NOTIF --> USER
+```
+
+## 6. Scheduler Flow
+
+`SchedulingConfig` (`@EnableScheduling`) drives jobs defined in the `scheduler` package. Each
+run asks every active `Source` to crawl, independent of the others, so one platform's outage
+doesn't block ingestion from the rest.
+
+```mermaid
+flowchart TD
+    TRIGGER["@Scheduled trigger"]
+    JOB[Scheduler job]
+    CRAWLER_SVC[CrawlerService.crawlAllActiveSources]
+    SRC_REPO[SourceRepository: find active sources]
+    LOOP{For each active Source}
+    CRAWL_SRC[CrawlerService.crawlSource]
+    PERSIST[OpportunityService: upsert Opportunity]
+    DONE[Run complete]
+
+    TRIGGER --> JOB
+    JOB --> CRAWLER_SVC
+    CRAWLER_SVC --> SRC_REPO
+    SRC_REPO --> LOOP
+    LOOP -->|source| CRAWL_SRC
+    CRAWL_SRC --> PERSIST
+    PERSIST --> LOOP
+    LOOP -->|done| DONE
+```
+
+## 7. GitHub Integration Flow
+
+Two distinct flows share the `github` package: linking a user's GitHub account (OAuth) and
+the scheduled ingestion calls that read public repository/issue data.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant API as REST API
+    participant GHS as GithubService
+    participant GH as GitHub OAuth/API
+    participant DB as GithubAccount (DB)
+
+    U->>API: Connect GitHub account
+    API->>GH: Redirect for OAuth consent
+    GH-->>API: Authorization code
+    API->>GHS: connectAccount(userId, code)
+    GHS->>GH: Exchange code for access token
+    GH-->>GHS: Access token
+    GHS->>DB: Save encrypted token + profile
+    GHS-->>U: Account connected
+
+    Note over GHS,GH: Later, on each scheduled crawl
+    GHS->>GH: Fetch repositories / issues
+    alt GitHub API failure (rate limit, network)
+        GH-->>GHS: Error response
+        GHS->>GHS: throw GithubApiException
+    else success
+        GH-->>GHS: Repository / issue payloads
+    end
+```
+
+## 8. Related Documents
 
 - [docs/adr/](../docs/adr) — Architecture Decision Records explaining *why* each major
   technical choice was made.

@@ -1,0 +1,19 @@
+# Each line is a file pattern followed by one or more owners.
+# These owners are requested for review when a matching PR is opened.
+# See: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owner for everything not matched below
+*                       @Likith-tech
+
+# Backend
+/backend/               @Likith-tech
+
+# Frontend
+/frontend/               @Likith-tech
+
+# Infra / Docker
+/docker/                 @Likith-tech
+
+# Architecture & governance docs require explicit review
+/architecture/           @Likith-tech
+/docs/adr/               @Likith-tech

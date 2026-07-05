@@ -5,7 +5,9 @@ opportunities — bounties, good-first-issues, help-wanted issues, companies hir
 contributors, and trending projects — and uses AI to recommend whether a given opportunity
 is worth attempting.
 
-> **Status:** Phase 1 — Project scaffolding. No application/business logic has been written yet.
+> **Status:** Phase 3 — Backend architecture skeleton (domain model, DTOs, repository/service
+> contracts, mappers, and cross-cutting configuration). No business logic has been implemented
+> yet — service interfaces have no implementations.
 
 ## Data Sources (planned)
 
@@ -19,7 +21,7 @@ is worth attempting.
 
 | Layer      | Technology                                                        |
 |------------|--------------------------------------------------------------------|
-| Backend    | Java 21, Spring Boot 3, Spring Security, JWT, Spring Data JPA, Flyway, Maven |
+| Backend    | Java 21, Spring Boot 3, Spring Security, JWT, Spring Data JPA, Flyway, MapStruct, springdoc-openapi, Maven |
 | Frontend   | Next.js, TypeScript, Tailwind CSS, shadcn/ui                       |
 | Database   | PostgreSQL                                                          |
 | Deployment | Docker, Docker Compose                                              |
@@ -56,6 +58,8 @@ cp .env.example .env   # adjust credentials if needed
 docker compose up -d
 ```
 
+Optionally start pgAdmin too: `docker compose --profile tools up -d`.
+
 ### 2. Run the backend
 
 ```bash
@@ -63,7 +67,9 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-The API will be available at `http://localhost:8080`.
+The API will be available at `http://localhost:8080`, health at
+`http://localhost:8080/actuator/health`, and Swagger UI at
+`http://localhost:8080/swagger-ui.html`.
 
 ### 3. Run the frontend
 
@@ -75,8 +81,14 @@ npm run dev
 
 The web app will be available at `http://localhost:3000`.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, coding standards, and how to submit
+changes.
+
 ## Project Status
 
 This repository is being built incrementally, phase by phase, following Clean Architecture
-and SOLID principles. Current phase: **Phase 1 — Project Setup** (scaffolding only, no
-business logic).
+and SOLID principles. Current phase: **Phase 3 — Backend Architecture Skeleton** (domain
+entities, DTOs, repository/service contracts, mappers, and configuration; no service
+implementations or controllers yet).
