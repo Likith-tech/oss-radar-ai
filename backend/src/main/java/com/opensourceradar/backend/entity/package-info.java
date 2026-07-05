@@ -1,4 +1,2 @@
-/**
- * JPA entities mapped to database tables.
- */
+/** JPA entities mapped to database tables. */
 package com.opensourceradar.backend.entity;
