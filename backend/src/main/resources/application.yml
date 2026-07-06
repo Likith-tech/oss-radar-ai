@@ -23,6 +23,43 @@ app:
     allowed-headers: "*"
     allow-credentials: true
 
+github:
+  base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
+  graphql-url: ${GITHUB_GRAPHQL_URL:https://api.github.com/graphql}
+  token: ${GITHUB_TOKEN:}
+  user-agent: ${GITHUB_USER_AGENT:OpenSourceRadarAI/1.0}
+  connect-timeout-millis: ${GITHUB_CONNECT_TIMEOUT_MILLIS:5000}
+  read-timeout-millis: ${GITHUB_READ_TIMEOUT_MILLIS:10000}
+  rate-limit:
+    min-remaining-threshold: ${GITHUB_RATE_LIMIT_MIN_REMAINING:50}
+  scheduler:
+    daily-scan-cron: ${GITHUB_DAILY_SCAN_CRON:0 0 2 * * *}
+    hourly-scan-cron: ${GITHUB_HOURLY_SCAN_CRON:0 0 * * * *}
+
+resilience4j:
+  retry:
+    instances:
+      github:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.opensourceradar.backend.github.exception.GithubTransientException
+  ratelimiter:
+    instances:
+      github:
+        limit-for-period: 1
+        limit-refresh-period: 1s
+        timeout-duration: 5s
+  circuitbreaker:
+    instances:
+      github:
+        sliding-window-size: 20
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 5
+
 management:
   endpoints:
     web:
