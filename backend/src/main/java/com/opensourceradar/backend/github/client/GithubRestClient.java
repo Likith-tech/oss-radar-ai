@@ -14,7 +14,6 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.github.resilience4j.retry.annotation.Retry;
 import java.net.URI;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
@@ -30,13 +29,15 @@ import reactor.core.publisher.Mono;
  */
 @Component
 @Slf4j
-@RequiredArgsConstructor
 public class GithubRestClient {
 
   private static final int PER_PAGE = 100;
 
-  @Qualifier("githubRestWebClient")
   private final WebClient webClient;
+
+  public GithubRestClient(@Qualifier("githubRestWebClient") WebClient webClient) {
+    this.webClient = webClient;
+  }
 
   @Retry(name = "github")
   @RateLimiter(name = "github")

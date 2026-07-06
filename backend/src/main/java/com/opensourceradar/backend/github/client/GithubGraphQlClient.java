@@ -7,7 +7,6 @@ import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.github.resilience4j.retry.annotation.Retry;
 import java.util.Map;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
@@ -21,7 +20,6 @@ import reactor.core.publisher.Mono;
  */
 @Component
 @Slf4j
-@RequiredArgsConstructor
 public class GithubGraphQlClient {
 
   private static final String REPOSITORY_SUMMARY_QUERY =
@@ -44,8 +42,11 @@ public class GithubGraphQlClient {
   private static final ParameterizedTypeReference<GithubGraphQlResponse<GithubRepositorySummaryDto>>
       REPOSITORY_SUMMARY_TYPE = new ParameterizedTypeReference<>() {};
 
-  @Qualifier("githubGraphQlWebClient")
   private final WebClient webClient;
+
+  public GithubGraphQlClient(@Qualifier("githubGraphQlWebClient") WebClient webClient) {
+    this.webClient = webClient;
+  }
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
