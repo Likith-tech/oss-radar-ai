@@ -26,6 +26,13 @@ import reactor.core.publisher.Mono;
  * Thin, honest wrapper around the GitHub REST API: no business filtering here (e.g. issue vs.
  * pull-request separation is the scanner services' job), just typed requests, pagination, error
  * mapping, and resilience.
+ *
+ * <p>Every {@code @CircuitBreaker} points at its own uniquely-named fallback method rather than
+ * sharing overloaded names (e.g. a single {@code singleFallback(...)} family) — Resilience4j
+ * resolves fallback methods by scanning the whole class for methods with the given name, and throws
+ * {@code IllegalStateException: more than one fallback method that cover the same exception type}
+ * when several overloads of that name exist, even if their parameter lists differ. One name per
+ * origin method sidesteps that entirely.
  */
 @Component
 @Slf4j
@@ -41,7 +48,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "singleFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "getRepositoryFallback")
   public Mono<GithubRepoDto> getRepository(String owner, String repo) {
     String context = "repository " + owner + "/" + repo;
     return webClient
@@ -56,7 +63,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "conditionalFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "getRepositoryConditionalFallback")
   public Mono<GithubConditionalResult<GithubRepoDto>> getRepositoryConditional(
       String owner, String repo, String previousETag) {
     String context = "repository " + owner + "/" + repo;
@@ -82,7 +89,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "singleFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "getOrganizationFallback")
   public Mono<GithubOrganizationDto> getOrganization(String org) {
     String context = "organization " + org;
     return webClient
@@ -96,7 +103,7 @@ public class GithubRestClient {
   }
 
   @Retry(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "singleFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "getRateLimitFallback")
   public Mono<GithubRateLimitResponse> getRateLimit() {
     String context = "rate_limit";
     return webClient
@@ -111,7 +118,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "collectionFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "listOrganizationRepositoriesFallback")
   public Flux<GithubRepoDto> listOrganizationRepositories(String org) {
     return fetchAllPages(
         "/orgs/{org}/repos?per_page={perPage}",
@@ -123,7 +130,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "collectionFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "listUserRepositoriesFallback")
   public Flux<GithubRepoDto> listUserRepositories(String username) {
     return fetchAllPages(
         "/users/{username}/repos?per_page={perPage}",
@@ -135,7 +142,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "collectionFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "listAllIssuesFallback")
   public Flux<GithubIssueDto> listAllIssues(String owner, String repo) {
     return fetchAllPages(
         "/repos/{owner}/{repo}/issues?state=all&per_page={perPage}",
@@ -148,7 +155,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "collectionFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "listAllPullRequestsFallback")
   public Flux<GithubPullRequestDto> listAllPullRequests(String owner, String repo) {
     return fetchAllPages(
         "/repos/{owner}/{repo}/pulls?state=all&per_page={perPage}",
@@ -161,7 +168,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "collectionFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "listReviewsFallback")
   public Flux<GithubReviewDto> listReviews(String owner, String repo, int pullRequestNumber) {
     return fetchAllPages(
         "/repos/{owner}/{repo}/pulls/{number}/reviews?per_page={perPage}",
@@ -175,7 +182,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "collectionFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "listContributorsFallback")
   public Flux<GithubContributorDto> listContributors(String owner, String repo) {
     return fetchAllPages(
         "/repos/{owner}/{repo}/contributors?per_page={perPage}",
@@ -188,7 +195,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "collectionFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "listReleasesFallback")
   public Flux<GithubReleaseDto> listReleases(String owner, String repo) {
     return fetchAllPages(
         "/repos/{owner}/{repo}/releases?per_page={perPage}",
@@ -201,7 +208,7 @@ public class GithubRestClient {
 
   @Retry(name = "github")
   @RateLimiter(name = "github")
-  @CircuitBreaker(name = "github", fallbackMethod = "collectionFallback")
+  @CircuitBreaker(name = "github", fallbackMethod = "listCommitsFallback")
   public Flux<GithubCommitDto> listCommits(String owner, String repo) {
     return fetchAllPages(
         "/repos/{owner}/{repo}/commits?per_page={perPage}",
@@ -242,44 +249,56 @@ public class GithubRestClient {
   }
 
   @SuppressWarnings("unused")
-  private <T> Mono<T> singleFallback(String owner, String repo, Throwable t) {
+  private <T> Mono<T> getRepositoryFallback(String owner, String repo, Throwable t) {
     log.warn("GitHub circuit open, failing fast for {}/{}: {}", owner, repo, t.getMessage());
     return Mono.error(new GithubTransientException("GitHub API temporarily unavailable", t));
   }
 
   @SuppressWarnings("unused")
-  private <T> Mono<T> singleFallback(String org, Throwable t) {
-    log.warn("GitHub circuit open, failing fast for {}: {}", org, t.getMessage());
-    return Mono.error(new GithubTransientException("GitHub API temporarily unavailable", t));
-  }
-
-  @SuppressWarnings("unused")
-  private <T> Mono<T> singleFallback(Throwable t) {
-    log.warn("GitHub circuit open, failing fast: {}", t.getMessage());
-    return Mono.error(new GithubTransientException("GitHub API temporarily unavailable", t));
-  }
-
-  @SuppressWarnings("unused")
-  private <T> Mono<GithubConditionalResult<T>> conditionalFallback(
+  private <T> Mono<GithubConditionalResult<T>> getRepositoryConditionalFallback(
       String owner, String repo, String previousETag, Throwable t) {
     log.warn("GitHub circuit open, failing fast for {}/{}: {}", owner, repo, t.getMessage());
     return Mono.error(new GithubTransientException("GitHub API temporarily unavailable", t));
   }
 
   @SuppressWarnings("unused")
-  private <T> Flux<T> collectionFallback(String owner, String repo, Throwable t) {
+  private <T> Mono<T> getOrganizationFallback(String org, Throwable t) {
+    log.warn("GitHub circuit open, failing fast for {}: {}", org, t.getMessage());
+    return Mono.error(new GithubTransientException("GitHub API temporarily unavailable", t));
+  }
+
+  @SuppressWarnings("unused")
+  private <T> Mono<T> getRateLimitFallback(Throwable t) {
+    log.warn("GitHub circuit open, failing fast for rate_limit: {}", t.getMessage());
+    return Mono.error(new GithubTransientException("GitHub API temporarily unavailable", t));
+  }
+
+  @SuppressWarnings("unused")
+  private <T> Flux<T> listOrganizationRepositoriesFallback(String org, Throwable t) {
+    log.warn("GitHub circuit open, failing fast for org {}: {}", org, t.getMessage());
+    return Flux.error(new GithubTransientException("GitHub API temporarily unavailable", t));
+  }
+
+  @SuppressWarnings("unused")
+  private <T> Flux<T> listUserRepositoriesFallback(String username, Throwable t) {
+    log.warn("GitHub circuit open, failing fast for user {}: {}", username, t.getMessage());
+    return Flux.error(new GithubTransientException("GitHub API temporarily unavailable", t));
+  }
+
+  @SuppressWarnings("unused")
+  private <T> Flux<T> listAllIssuesFallback(String owner, String repo, Throwable t) {
     log.warn("GitHub circuit open, failing fast for {}/{}: {}", owner, repo, t.getMessage());
     return Flux.error(new GithubTransientException("GitHub API temporarily unavailable", t));
   }
 
   @SuppressWarnings("unused")
-  private <T> Flux<T> collectionFallback(String org, Throwable t) {
-    log.warn("GitHub circuit open, failing fast for {}: {}", org, t.getMessage());
+  private <T> Flux<T> listAllPullRequestsFallback(String owner, String repo, Throwable t) {
+    log.warn("GitHub circuit open, failing fast for {}/{}: {}", owner, repo, t.getMessage());
     return Flux.error(new GithubTransientException("GitHub API temporarily unavailable", t));
   }
 
   @SuppressWarnings("unused")
-  private <T> Flux<T> collectionFallback(
+  private <T> Flux<T> listReviewsFallback(
       String owner, String repo, int pullRequestNumber, Throwable t) {
     log.warn(
         "GitHub circuit open, failing fast for {}/{}#{}: {}",
@@ -287,6 +306,24 @@ public class GithubRestClient {
         repo,
         pullRequestNumber,
         t.getMessage());
+    return Flux.error(new GithubTransientException("GitHub API temporarily unavailable", t));
+  }
+
+  @SuppressWarnings("unused")
+  private <T> Flux<T> listContributorsFallback(String owner, String repo, Throwable t) {
+    log.warn("GitHub circuit open, failing fast for {}/{}: {}", owner, repo, t.getMessage());
+    return Flux.error(new GithubTransientException("GitHub API temporarily unavailable", t));
+  }
+
+  @SuppressWarnings("unused")
+  private <T> Flux<T> listReleasesFallback(String owner, String repo, Throwable t) {
+    log.warn("GitHub circuit open, failing fast for {}/{}: {}", owner, repo, t.getMessage());
+    return Flux.error(new GithubTransientException("GitHub API temporarily unavailable", t));
+  }
+
+  @SuppressWarnings("unused")
+  private <T> Flux<T> listCommitsFallback(String owner, String repo, Throwable t) {
+    log.warn("GitHub circuit open, failing fast for {}/{}: {}", owner, repo, t.getMessage());
     return Flux.error(new GithubTransientException("GitHub API temporarily unavailable", t));
   }
 }
