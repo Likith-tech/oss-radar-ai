@@ -34,7 +34,7 @@ public class ScanController {
         .scanRepository(owner, repo)
         .subscribe(
             r -> log.info("Scan complete for {}", r.getFullName()),
-            e -> log.error("Scan failed for {}/{}: {}", owner, repo, e.getMessage()));
+            e -> log.error("Scan failed for {}/{}", owner, repo, e));
     return ResponseEntity.status(HttpStatus.ACCEPTED)
         .body(ApiResponse.ok("Scan started for " + owner + "/" + repo));
   }
@@ -45,7 +45,7 @@ public class ScanController {
         .scanOrganization(org)
         .subscribe(
             r -> log.info("Scan complete for {}", r.getFullName()),
-            e -> log.error("Scan failed for org {}: {}", org, e.getMessage()));
+            e -> log.error("Scan failed for org {}", org, e));
     return ResponseEntity.status(HttpStatus.ACCEPTED)
         .body(ApiResponse.ok("Scan started for organization " + org));
   }
@@ -56,7 +56,7 @@ public class ScanController {
         .scanGithubUser(username)
         .subscribe(
             r -> log.info("Scan complete for {}", r.getFullName()),
-            e -> log.error("Scan failed for user {}: {}", username, e.getMessage()));
+            e -> log.error("Scan failed for user {}", username, e));
     return ResponseEntity.status(HttpStatus.ACCEPTED)
         .body(ApiResponse.ok("Scan started for GitHub user " + username));
   }

@@ -6,6 +6,7 @@ import com.opensourceradar.backend.entity.Repository;
 import com.opensourceradar.backend.entity.Source;
 import com.opensourceradar.backend.enums.RepositorySource;
 import com.opensourceradar.backend.github.client.GithubRestClient;
+import com.opensourceradar.backend.github.config.GithubProperties;
 import com.opensourceradar.backend.github.dto.GithubOwnerDto;
 import com.opensourceradar.backend.github.dto.GithubRepoDto;
 import com.opensourceradar.backend.github.mapper.GithubRepositoryEntityMapper;
@@ -14,18 +15,19 @@ import com.opensourceradar.backend.repository.OrganizationRepository;
 import com.opensourceradar.backend.repository.RepositoryRepository;
 import com.opensourceradar.backend.repository.SourceRepository;
 import java.time.Instant;
+import java.util.ArrayList;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
+import reactor.core.scheduler.Scheduler;
 
 /**
  * Discovers repository/organization/language metadata from GitHub and upserts it. Each
  * repository.save() is transactional on its own (standard Spring Data JPA behavior); the handful of
  * find-or-create reads/writes here aren't wrapped in one larger transaction because the
- * reactive-to-blocking JDBC bridge (subscribeOn(boundedElastic)) doesn't compose with
+ * reactive-to-blocking JDBC bridge (subscribeOn(githubDbWriteScheduler)) doesn't compose with
  * thread-bound @Transactional. Worst case under concurrent first-time scans of the same
  * org/language is a unique-constraint violation, not silently corrupted data.
  */
@@ -45,6 +47,8 @@ public class GithubRepositoryDiscoveryService {
   private final OrganizationRepository organizationRepository;
   private final LanguageRepository languageRepository;
   private final SourceRepository sourceRepository;
+  private final GithubProperties properties;
+  private final Scheduler githubDbWriteScheduler;
 
   public Mono<Repository> discoverRepository(String owner, String repoName) {
     return githubRestClient
@@ -52,27 +56,31 @@ public class GithubRepositoryDiscoveryService {
         .flatMap(
             dto ->
                 Mono.fromCallable(() -> persistRepository(dto))
-                    .subscribeOn(Schedulers.boundedElastic()));
+                    .subscribeOn(githubDbWriteScheduler));
   }
 
   public Flux<Repository> discoverOrganizationRepositories(String org) {
-    return githubRestClient
-        .listOrganizationRepositories(org)
-        .flatMap(
-            dto ->
-                Mono.fromCallable(() -> persistRepository(dto))
-                    .subscribeOn(Schedulers.boundedElastic()),
-            REPO_PERSIST_CONCURRENCY);
+    Flux<GithubRepoDto> repos =
+        GithubScanLimiter.capWithWarning(
+            githubRestClient.listOrganizationRepositories(org),
+            properties.getLimits().getMaxRepositoriesPerDiscovery(),
+            "Repository discovery for org " + org);
+
+    return repos.flatMap(
+        dto -> Mono.fromCallable(() -> persistRepository(dto)).subscribeOn(githubDbWriteScheduler),
+        REPO_PERSIST_CONCURRENCY);
   }
 
   public Flux<Repository> discoverUserRepositories(String username) {
-    return githubRestClient
-        .listUserRepositories(username)
-        .flatMap(
-            dto ->
-                Mono.fromCallable(() -> persistRepository(dto))
-                    .subscribeOn(Schedulers.boundedElastic()),
-            REPO_PERSIST_CONCURRENCY);
+    Flux<GithubRepoDto> repos =
+        GithubScanLimiter.capWithWarning(
+            githubRestClient.listUserRepositories(username),
+            properties.getLimits().getMaxRepositoriesPerDiscovery(),
+            "Repository discovery for user " + username);
+
+    return repos.flatMap(
+        dto -> Mono.fromCallable(() -> persistRepository(dto)).subscribeOn(githubDbWriteScheduler),
+        REPO_PERSIST_CONCURRENCY);
   }
 
   private Repository persistRepository(GithubRepoDto dto) {
@@ -85,6 +93,9 @@ public class GithubRepositoryDiscoveryService {
       repository = repositoryEntityMapper.toEntity(dto);
     } else {
       repositoryEntityMapper.updateEntityFromDto(dto, repository);
+      if (dto.topics() != null) {
+        repository.setTopics(new ArrayList<>(dto.topics()));
+      }
     }
     repository.setOrganization(organization);
     repository.setSource(githubSource);
