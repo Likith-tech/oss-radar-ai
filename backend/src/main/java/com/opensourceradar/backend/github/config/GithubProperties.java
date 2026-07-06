@@ -32,6 +32,8 @@ public class GithubProperties {
 
   private RateLimit rateLimit = new RateLimit();
 
+  private Limits limits = new Limits();
+
   @Getter
   @Setter
   public static class RateLimit {
@@ -40,5 +42,27 @@ public class GithubProperties {
      * Below this many remaining requests, schedulers skip their run rather than exhaust the quota.
      */
     @Positive private int minRemainingThreshold = 50;
+  }
+
+  /**
+   * Hard ceilings that keep a single oversized repository (e.g. tutorial repos with tens of
+   * thousands of issues) from exhausting memory, the DB connection pool, or the GitHub rate limit.
+   * Scans are truncated, not rejected, once a limit is hit — partial data is still saved.
+   */
+  @Getter
+  @Setter
+  public static class Limits {
+
+    /** Sent as GitHub's {@code per_page} query parameter on every paginated request. */
+    @Positive private int pageSize = 50;
+
+    @Positive private int maxIssuesPerRepo = 100;
+
+    @Positive private int maxPullRequestsPerRepo = 50;
+
+    @Positive private int maxRepositoriesPerDiscovery = 20;
+
+    /** Hard cap on concurrent blocking DB writes across all GitHub scan activity. */
+    @Positive private int maxConcurrentDbWrites = 10;
   }
 }

@@ -2,6 +2,7 @@ package com.opensourceradar.backend.github.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.opensourceradar.backend.github.config.GithubProperties;
 import com.opensourceradar.backend.github.exception.GithubNotFoundException;
 import com.opensourceradar.backend.github.exception.GithubRateLimitExceededException;
 import java.io.IOException;
@@ -23,7 +24,7 @@ class GithubRestClientTest {
     server = new MockWebServer();
     server.start();
     WebClient webClient = WebClient.builder().baseUrl(server.url("/").toString()).build();
-    client = new GithubRestClient(webClient);
+    client = new GithubRestClient(webClient, new GithubProperties());
   }
 
   @AfterEach

@@ -1,5 +1,6 @@
 package com.opensourceradar.backend.github.client;
 
+import com.opensourceradar.backend.github.config.GithubProperties;
 import com.opensourceradar.backend.github.dto.GithubCommitDto;
 import com.opensourceradar.backend.github.dto.GithubContributorDto;
 import com.opensourceradar.backend.github.dto.GithubIssueDto;
@@ -38,12 +39,17 @@ import reactor.core.publisher.Mono;
 @Slf4j
 public class GithubRestClient {
 
-  private static final int PER_PAGE = 100;
-
   private final WebClient webClient;
+  private final GithubProperties properties;
 
-  public GithubRestClient(@Qualifier("githubRestWebClient") WebClient webClient) {
+  public GithubRestClient(
+      @Qualifier("githubRestWebClient") WebClient webClient, GithubProperties properties) {
     this.webClient = webClient;
+    this.properties = properties;
+  }
+
+  private int pageSize() {
+    return properties.getLimits().getPageSize();
   }
 
   @Retry(name = "github")
@@ -125,7 +131,7 @@ public class GithubRestClient {
         GithubRepoDto[].class,
         "org repos " + org,
         org,
-        PER_PAGE);
+        pageSize());
   }
 
   @Retry(name = "github")
@@ -137,7 +143,7 @@ public class GithubRestClient {
         GithubRepoDto[].class,
         "user repos " + username,
         username,
-        PER_PAGE);
+        pageSize());
   }
 
   @Retry(name = "github")
@@ -150,7 +156,7 @@ public class GithubRestClient {
         "issues " + owner + "/" + repo,
         owner,
         repo,
-        PER_PAGE);
+        pageSize());
   }
 
   @Retry(name = "github")
@@ -163,7 +169,7 @@ public class GithubRestClient {
         "pulls " + owner + "/" + repo,
         owner,
         repo,
-        PER_PAGE);
+        pageSize());
   }
 
   @Retry(name = "github")
@@ -177,7 +183,7 @@ public class GithubRestClient {
         owner,
         repo,
         pullRequestNumber,
-        PER_PAGE);
+        pageSize());
   }
 
   @Retry(name = "github")
@@ -190,7 +196,7 @@ public class GithubRestClient {
         "contributors " + owner + "/" + repo,
         owner,
         repo,
-        PER_PAGE);
+        pageSize());
   }
 
   @Retry(name = "github")
@@ -203,7 +209,7 @@ public class GithubRestClient {
         "releases " + owner + "/" + repo,
         owner,
         repo,
-        PER_PAGE);
+        pageSize());
   }
 
   @Retry(name = "github")
@@ -216,7 +222,7 @@ public class GithubRestClient {
         "commits " + owner + "/" + repo,
         owner,
         repo,
-        PER_PAGE);
+        pageSize());
   }
 
   private <T> Flux<T> fetchAllPages(

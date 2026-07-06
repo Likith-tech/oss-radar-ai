@@ -32,6 +32,12 @@ github:
   read-timeout-millis: ${GITHUB_READ_TIMEOUT_MILLIS:10000}
   rate-limit:
     min-remaining-threshold: ${GITHUB_RATE_LIMIT_MIN_REMAINING:50}
+  limits:
+    page-size: ${GITHUB_PAGE_SIZE:50}
+    max-issues-per-repo: ${GITHUB_MAX_ISSUES_PER_REPO:100}
+    max-pull-requests-per-repo: ${GITHUB_MAX_PRS_PER_REPO:50}
+    max-repositories-per-discovery: ${GITHUB_MAX_REPOS_PER_DISCOVERY:20}
+    max-concurrent-db-writes: ${GITHUB_MAX_CONCURRENT_DB_WRITES:10}
   scheduler:
     daily-scan-cron: ${GITHUB_DAILY_SCAN_CRON:0 0 2 * * *}
     hourly-scan-cron: ${GITHUB_HOURLY_SCAN_CRON:0 0 * * * *}
