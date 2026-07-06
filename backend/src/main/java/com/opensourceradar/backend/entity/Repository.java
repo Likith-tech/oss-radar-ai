@@ -1,11 +1,15 @@
 package com.opensourceradar.backend.entity;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
@@ -56,6 +60,32 @@ public class Repository extends BaseEntity {
   @Column(unique = true)
   private Long githubRepoId;
 
+  private String defaultBranch;
+
+  private boolean archived;
+
+  private String visibility;
+
+  private String licenseKey;
+
+  private String licenseName;
+
+  private int openIssuesCount;
+
+  private int watchersCount;
+
+  private int subscribersCount;
+
+  @ElementCollection
+  @CollectionTable(name = "repository_topic", joinColumns = @JoinColumn(name = "repository_id"))
+  @Column(name = "topic")
+  private List<String> topics;
+
+  /** Last GitHub API ETag observed for this repository, enabling conditional (304) re-scans. */
+  private String etag;
+
+  private Instant lastScannedAt;
+
   @OneToMany(mappedBy = "repository")
   private List<Issue> issues;
 
@@ -64,4 +94,10 @@ public class Repository extends BaseEntity {
 
   @OneToMany(mappedBy = "repository")
   private List<Contribution> contributions;
+
+  @OneToMany(mappedBy = "repository")
+  private List<PullRequest> pullRequests;
+
+  @OneToOne(mappedBy = "repository")
+  private RepositoryMetrics metrics;
 }
