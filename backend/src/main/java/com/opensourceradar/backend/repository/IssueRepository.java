@@ -15,6 +15,8 @@ public interface IssueRepository extends JpaRepository<Issue, UUID> {
 
   List<Issue> findByStatus(IssueStatus status);
 
+  Page<Issue> findByStatus(IssueStatus status, Pageable pageable);
+
   Optional<Issue> findByGithubIssueId(Long githubIssueId);
 
   Page<Issue> findByTitleContainingIgnoreCase(String title, Pageable pageable);
