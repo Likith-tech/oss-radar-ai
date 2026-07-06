@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
+import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
@@ -21,6 +22,14 @@ import reactor.netty.http.client.HttpClient;
 public class GithubClientConfig {
 
   private static final String GITHUB_API_VERSION = "2022-11-28";
+
+  /**
+   * WebClient's default in-memory buffer limit (256KB) is too small for GitHub's paginated
+   * responses — a single page of 100 issues, each with full body text and labels, routinely exceeds
+   * it and fails with DataBufferLimitException. 10MB comfortably covers a full page of any of the
+   * list endpoints this client calls.
+   */
+  private static final int MAX_IN_MEMORY_SIZE_BYTES = 10 * 1024 * 1024;
 
   private final GithubProperties properties;
 
@@ -40,9 +49,16 @@ public class GithubClientConfig {
             .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, properties.getConnectTimeoutMillis())
             .responseTimeout(Duration.ofMillis(properties.getReadTimeoutMillis()));
 
+    ExchangeStrategies exchangeStrategies =
+        ExchangeStrategies.builder()
+            .codecs(
+                configurer -> configurer.defaultCodecs().maxInMemorySize(MAX_IN_MEMORY_SIZE_BYTES))
+            .build();
+
     WebClient.Builder builder =
         WebClient.builder()
             .clientConnector(new ReactorClientHttpConnector(httpClient))
+            .exchangeStrategies(exchangeStrategies)
             .defaultHeader(HttpHeaders.USER_AGENT, properties.getUserAgent())
             .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
             .defaultHeader("X-GitHub-Api-Version", GITHUB_API_VERSION)
