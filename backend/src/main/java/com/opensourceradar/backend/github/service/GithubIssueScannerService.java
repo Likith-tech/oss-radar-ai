@@ -29,6 +29,15 @@ import reactor.core.scheduler.Schedulers;
 @RequiredArgsConstructor
 public class GithubIssueScannerService {
 
+  /**
+   * Some repositories (e.g. octocat/Hello-World) have tens of thousands of issues from tutorial
+   * traffic. Reactor's flatMap defaults to 256-way concurrency, which fans out far more concurrent
+   * blocking JDBC writes than the connection pool (10-20 per application.yml) can serve, surfacing
+   * as HikariCP "Interrupted during connection acquisition" errors. Bounding concurrency here keeps
+   * it well under the pool size regardless of repository size.
+   */
+  private static final int ISSUE_PERSIST_CONCURRENCY = 4;
+
   private final GithubRestClient githubRestClient;
   private final GithubIssueEntityMapper issueEntityMapper;
   private final IssueRepository issueRepository;
@@ -45,7 +54,8 @@ public class GithubIssueScannerService {
         .flatMap(
             dto ->
                 Mono.fromCallable(() -> persistIssue(dto, repository))
-                    .subscribeOn(Schedulers.boundedElastic()));
+                    .subscribeOn(Schedulers.boundedElastic()),
+            ISSUE_PERSIST_CONCURRENCY);
   }
 
   private Issue persistIssue(GithubIssueDto dto, Repository repository) {

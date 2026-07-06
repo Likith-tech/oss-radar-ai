@@ -24,6 +24,11 @@ public class GithubPullRequestScannerService {
   private static final String STATE_APPROVED = "APPROVED";
   private static final String STATE_PENDING = "PENDING";
 
+  /**
+   * See ISSUE_PERSIST_CONCURRENCY in GithubIssueScannerService — same connection-pool constraint.
+   */
+  private static final int PR_SCAN_CONCURRENCY = 4;
+
   private final GithubRestClient githubRestClient;
   private final GithubPullRequestEntityMapper pullRequestEntityMapper;
   private final PullRequestRepository pullRequestRepository;
@@ -38,7 +43,8 @@ public class GithubPullRequestScannerService {
         .flatMap(
             dto ->
                 persistPullRequest(dto, repository)
-                    .flatMap(pr -> attachReviewSummary(owner, repoName, dto.number(), pr)));
+                    .flatMap(pr -> attachReviewSummary(owner, repoName, dto.number(), pr)),
+            PR_SCAN_CONCURRENCY);
   }
 
   private Mono<PullRequest> persistPullRequest(GithubPullRequestDto dto, Repository repository) {

@@ -16,6 +16,13 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class GithubCrawlerOrchestrator {
 
+  /**
+   * Each repository's pipeline already fans out into several concurrent issue/PR persists (see the
+   * scanner services' own concurrency limits), so the outer per-repository concurrency is kept low
+   * to avoid multiplying that fan-out across many repositories at once during an org/user scan.
+   */
+  private static final int REPO_PIPELINE_CONCURRENCY = 2;
+
   private final GithubRepositoryDiscoveryService discoveryService;
   private final GithubIssueScannerService issueScannerService;
   private final GithubPullRequestScannerService pullRequestScannerService;
@@ -26,11 +33,15 @@ public class GithubCrawlerOrchestrator {
   }
 
   public Flux<Repository> scanOrganization(String org) {
-    return discoveryService.discoverOrganizationRepositories(org).flatMap(this::runFullPipeline);
+    return discoveryService
+        .discoverOrganizationRepositories(org)
+        .flatMap(this::runFullPipeline, REPO_PIPELINE_CONCURRENCY);
   }
 
   public Flux<Repository> scanGithubUser(String username) {
-    return discoveryService.discoverUserRepositories(username).flatMap(this::runFullPipeline);
+    return discoveryService
+        .discoverUserRepositories(username)
+        .flatMap(this::runFullPipeline, REPO_PIPELINE_CONCURRENCY);
   }
 
   /** Re-scans a repository already known to us (used by the daily refresh scheduler). */

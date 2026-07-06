@@ -34,6 +34,11 @@ import reactor.core.scheduler.Schedulers;
 @RequiredArgsConstructor
 public class GithubRepositoryDiscoveryService {
 
+  /**
+   * See ISSUE_PERSIST_CONCURRENCY in GithubIssueScannerService — same connection-pool constraint.
+   */
+  private static final int REPO_PERSIST_CONCURRENCY = 4;
+
   private final GithubRestClient githubRestClient;
   private final GithubRepositoryEntityMapper repositoryEntityMapper;
   private final RepositoryRepository repositoryRepository;
@@ -56,7 +61,8 @@ public class GithubRepositoryDiscoveryService {
         .flatMap(
             dto ->
                 Mono.fromCallable(() -> persistRepository(dto))
-                    .subscribeOn(Schedulers.boundedElastic()));
+                    .subscribeOn(Schedulers.boundedElastic()),
+            REPO_PERSIST_CONCURRENCY);
   }
 
   public Flux<Repository> discoverUserRepositories(String username) {
@@ -65,7 +71,8 @@ public class GithubRepositoryDiscoveryService {
         .flatMap(
             dto ->
                 Mono.fromCallable(() -> persistRepository(dto))
-                    .subscribeOn(Schedulers.boundedElastic()));
+                    .subscribeOn(Schedulers.boundedElastic()),
+            REPO_PERSIST_CONCURRENCY);
   }
 
   private Repository persistRepository(GithubRepoDto dto) {
