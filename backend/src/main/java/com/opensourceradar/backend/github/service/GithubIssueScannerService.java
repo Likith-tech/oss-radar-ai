@@ -4,6 +4,7 @@ import com.opensourceradar.backend.entity.Issue;
 import com.opensourceradar.backend.entity.Label;
 import com.opensourceradar.backend.entity.Repository;
 import com.opensourceradar.backend.github.client.GithubRestClient;
+import com.opensourceradar.backend.github.config.GithubProperties;
 import com.opensourceradar.backend.github.dto.GithubIssueDto;
 import com.opensourceradar.backend.github.dto.GithubLabelDto;
 import com.opensourceradar.backend.github.mapper.GithubIssueEntityMapper;
@@ -17,7 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
+import reactor.core.scheduler.Scheduler;
 
 /**
  * GitHub's issues endpoint also returns pull requests (they share the same underlying numbering);
@@ -32,9 +33,10 @@ public class GithubIssueScannerService {
   /**
    * Some repositories (e.g. octocat/Hello-World) have tens of thousands of issues from tutorial
    * traffic. Reactor's flatMap defaults to 256-way concurrency, which fans out far more concurrent
-   * blocking JDBC writes than the connection pool (10-20 per application.yml) can serve, surfacing
-   * as HikariCP "Interrupted during connection acquisition" errors. Bounding concurrency here keeps
-   * it well under the pool size regardless of repository size.
+   * blocking JDBC writes than the connection pool can serve, surfacing as HikariCP "Interrupted
+   * during connection acquisition" errors. Bounding concurrency here keeps it well under the pool
+   * size regardless of repository size; the dedicated githubDbWriteScheduler additionally caps
+   * total concurrent DB writes across all scanners (see GithubPersistenceSchedulerConfig).
    */
   private static final int ISSUE_PERSIST_CONCURRENCY = 4;
 
@@ -42,19 +44,25 @@ public class GithubIssueScannerService {
   private final GithubIssueEntityMapper issueEntityMapper;
   private final IssueRepository issueRepository;
   private final LabelRepository labelRepository;
+  private final GithubProperties properties;
+  private final Scheduler githubDbWriteScheduler;
 
   public Flux<Issue> scanIssues(Repository repository) {
     String[] ownerAndName = repository.getFullName().split("/", 2);
     String owner = ownerAndName[0];
     String repoName = ownerAndName[1];
 
-    return githubRestClient
-        .listAllIssues(owner, repoName)
-        .filter(dto -> !dto.isPullRequest())
+    Flux<GithubIssueDto> issues =
+        githubRestClient.listAllIssues(owner, repoName).filter(dto -> !dto.isPullRequest());
+
+    return GithubScanLimiter.capWithWarning(
+            issues,
+            properties.getLimits().getMaxIssuesPerRepo(),
+            "Issues for " + repository.getFullName())
         .flatMap(
             dto ->
                 Mono.fromCallable(() -> persistIssue(dto, repository))
-                    .subscribeOn(Schedulers.boundedElastic()),
+                    .subscribeOn(githubDbWriteScheduler),
             ISSUE_PERSIST_CONCURRENCY);
   }
 

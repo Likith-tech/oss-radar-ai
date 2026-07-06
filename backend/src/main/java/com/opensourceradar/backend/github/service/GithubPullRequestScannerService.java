@@ -3,6 +3,7 @@ package com.opensourceradar.backend.github.service;
 import com.opensourceradar.backend.entity.PullRequest;
 import com.opensourceradar.backend.entity.Repository;
 import com.opensourceradar.backend.github.client.GithubRestClient;
+import com.opensourceradar.backend.github.config.GithubProperties;
 import com.opensourceradar.backend.github.dto.GithubPullRequestDto;
 import com.opensourceradar.backend.github.dto.GithubReviewDto;
 import com.opensourceradar.backend.github.mapper.GithubPullRequestEntityMapper;
@@ -13,7 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
+import reactor.core.scheduler.Scheduler;
 
 @Service
 @Slf4j
@@ -32,19 +33,25 @@ public class GithubPullRequestScannerService {
   private final GithubRestClient githubRestClient;
   private final GithubPullRequestEntityMapper pullRequestEntityMapper;
   private final PullRequestRepository pullRequestRepository;
+  private final GithubProperties properties;
+  private final Scheduler githubDbWriteScheduler;
 
   public Flux<PullRequest> scanPullRequests(Repository repository) {
     String[] ownerAndName = repository.getFullName().split("/", 2);
     String owner = ownerAndName[0];
     String repoName = ownerAndName[1];
 
-    return githubRestClient
-        .listAllPullRequests(owner, repoName)
-        .flatMap(
-            dto ->
-                persistPullRequest(dto, repository)
-                    .flatMap(pr -> attachReviewSummary(owner, repoName, dto.number(), pr)),
-            PR_SCAN_CONCURRENCY);
+    Flux<GithubPullRequestDto> pullRequests =
+        GithubScanLimiter.capWithWarning(
+            githubRestClient.listAllPullRequests(owner, repoName),
+            properties.getLimits().getMaxPullRequestsPerRepo(),
+            "Pull requests for " + repository.getFullName());
+
+    return pullRequests.flatMap(
+        dto ->
+            persistPullRequest(dto, repository)
+                .flatMap(pr -> attachReviewSummary(owner, repoName, dto.number(), pr)),
+        PR_SCAN_CONCURRENCY);
   }
 
   private Mono<PullRequest> persistPullRequest(GithubPullRequestDto dto, Repository repository) {
@@ -60,7 +67,7 @@ public class GithubPullRequestScannerService {
               pr.setRepository(repository);
               return pullRequestRepository.save(pr);
             })
-        .subscribeOn(Schedulers.boundedElastic());
+        .subscribeOn(githubDbWriteScheduler);
   }
 
   private Mono<PullRequest> attachReviewSummary(
@@ -75,7 +82,7 @@ public class GithubPullRequestScannerService {
                           applyReviewSummary(pr, reviews);
                           return pullRequestRepository.save(pr);
                         })
-                    .subscribeOn(Schedulers.boundedElastic()));
+                    .subscribeOn(githubDbWriteScheduler));
   }
 
   private void applyReviewSummary(PullRequest pr, List<GithubReviewDto> reviews) {

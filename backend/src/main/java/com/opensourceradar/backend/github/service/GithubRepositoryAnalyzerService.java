@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
+import reactor.core.scheduler.Scheduler;
 
 /**
  * Computes repository health signals from data already scanned this run (issues, pull requests)
@@ -43,6 +43,7 @@ public class GithubRepositoryAnalyzerService {
 
   private final GithubRestClient githubRestClient;
   private final RepositoryMetricsRepository repositoryMetricsRepository;
+  private final Scheduler githubDbWriteScheduler;
 
   public Mono<RepositoryMetrics> analyze(
       Repository repository, List<Issue> issues, List<PullRequest> pullRequests) {
@@ -73,7 +74,7 @@ public class GithubRepositoryAnalyzerService {
                                 tuple.getT1(),
                                 tuple.getT2(),
                                 tuple.getT3().equals(Instant.EPOCH) ? null : tuple.getT3()))
-                    .subscribeOn(Schedulers.boundedElastic()));
+                    .subscribeOn(githubDbWriteScheduler));
   }
 
   private RepositoryMetrics persistMetrics(

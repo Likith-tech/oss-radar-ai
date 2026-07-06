@@ -20,12 +20,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Flux;
+import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,7 +36,14 @@ class GithubRepositoryAnalyzerServiceTest {
 
   @Mock private RepositoryMetricsRepository repositoryMetricsRepository;
 
-  @InjectMocks private GithubRepositoryAnalyzerService analyzerService;
+  private GithubRepositoryAnalyzerService analyzerService;
+
+  @BeforeEach
+  void setUp() {
+    analyzerService =
+        new GithubRepositoryAnalyzerService(
+            githubRestClient, repositoryMetricsRepository, Schedulers.immediate());
+  }
 
   @Test
   void analyze_computesScoresFromRealSignals() {
