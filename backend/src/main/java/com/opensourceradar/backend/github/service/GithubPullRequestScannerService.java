@@ -63,6 +63,8 @@ public class GithubPullRequestScannerService {
                 pr = pullRequestEntityMapper.toEntity(dto);
               } else {
                 pullRequestEntityMapper.updateEntityFromDto(dto, pr);
+                pr.setRequestedReviewerLogins(
+                    pullRequestEntityMapper.mapReviewers(dto.requestedReviewers()));
               }
               pr.setRepository(repository);
               return pullRequestRepository.save(pr);

@@ -27,13 +27,21 @@ public interface GithubPullRequestEntityMapper {
   @Mapping(target = "repository", ignore = true)
   PullRequest toEntity(GithubPullRequestDto dto);
 
+  /**
+   * {@code requestedReviewerLogins} is excluded here for the same reason as {@code
+   * Repository.topics} (see {@code GithubRepositoryEntityMapper}): it's a lazy
+   * {@code @ElementCollection}, and MapStruct's generated update code calls {@code clear()} on it,
+   * which throws {@code LazyInitializationException} when the target is a detached entity loaded by
+   * a separate, individually-transactional repository call. The caller sets it directly with a
+   * plain setter instead.
+   */
   @Mapping(target = "id", ignore = true)
   @Mapping(target = "githubPullRequestId", ignore = true)
   @Mapping(target = "commitCount", source = "commits")
   @Mapping(target = "filesChanged", source = "changedFiles")
   @Mapping(target = "authorLogin", source = "user.login")
   @Mapping(target = "authorAvatarUrl", source = "user.avatarUrl")
-  @Mapping(target = "requestedReviewerLogins", source = "requestedReviewers")
+  @Mapping(target = "requestedReviewerLogins", ignore = true)
   @Mapping(target = "state", ignore = true)
   @Mapping(target = "hasMergeConflicts", ignore = true)
   @Mapping(target = "reviewCount", ignore = true)
