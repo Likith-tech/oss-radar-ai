@@ -1,0 +1,6 @@
+target/
+.idea/
+.vscode/
+*.iml
+hs_err_pid*.log
+*.log
